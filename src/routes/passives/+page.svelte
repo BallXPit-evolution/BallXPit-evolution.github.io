@@ -38,6 +38,7 @@
 
 	let showTooltip = $state(false);
 	let selectedBall = $state<Ball | null>(null);
+	let childlessOffGridBalls = $state<Array<Ball>>([]);
 
 	onMount(() => {
 		const viewportWidth = window.innerWidth;
@@ -51,9 +52,37 @@
 		};
 
 		if (browser) {
+			const ballsWithChildren = new Set<string>();
+			for (const ball of allBalls) {
+				if (!ball.parents) continue;
+				for (const recipe of ball.parents) {
+					for (const parent of recipe) {
+						ballsWithChildren.add(parent.name);
+					}
+				}
+			}
+
+			const gridBallNames = getGridBallNames();
+			childlessOffGridBalls = allBalls.filter(
+				(ball) => !ballsWithChildren.has(ball.name) && !gridBallNames.has(ball.name)
+			);
+
 			collection = loadCompletion(allBalls);
 		}
 	});
+
+	function getGridBallNames(): Set<string> {
+		const gridNames = new Set<string>();
+		for (let row = 0; row < gridSize; row++) {
+			for (let col = 0; col < gridSize; col++) {
+				const ball = getBallAtCoord(row, col);
+				if (ball) {
+					gridNames.add(ball.name);
+				}
+			}
+		}
+		return gridNames;
+	}
 
 	function getBallAtCoord(row: number, col: number): Ball | null {
 		if (row === 0 && col === 0) return null;
@@ -257,54 +286,98 @@
 				{/each}
 			</div>
 
-			<div
-				class="pointer-events-auto absolute top-0 left-full ml-12 w-[350px] border border-indigo-900/40 bg-[#0b0b0e] p-6 shadow-2xl"
-				style="max-height: {gridSize * 100}px; overflow-y: auto;"
-			>
-				<div class="mb-6">
-					<h2 class="mb-1 text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">
-						Complex Fusion
-					</h2>
-					<p class="text-[10px] font-bold tracking-tighter text-gray-500 uppercase">
-						Requires 3+ Ingredients
-					</p>
+			<div class="pointer-events-auto absolute top-0 left-full ml-12 flex w-[350px] flex-col gap-6">
+				<div
+					class="border border-indigo-900/40 bg-[#0b0b0e] p-6 shadow-2xl"
+					style="max-height: {gridSize * 100}px; overflow-y: auto;"
+				>
+					<div class="mb-6">
+						<h2 class="mb-1 text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">
+							Complex Fusion
+						</h2>
+						<p class="text-[10px] font-bold tracking-tighter text-gray-500 uppercase">
+							Requires 3+ Ingredients
+						</p>
+					</div>
+
+					<div class="flex flex-col gap-3">
+						{#each specialEvolutions as ball (ball.name)}
+							<button
+								onclick={(e) => {
+									e.stopPropagation();
+									selectedBall = ball;
+									showTooltip = true;
+								}}
+								class="group flex items-center gap-5 rounded-sm border border-indigo-900/20 bg-[#16161d]/80 p-4 text-left transition-all hover:border-indigo-500/60 hover:bg-[#1c1c24]"
+							>
+								<div
+									class="flex h-20 w-20 shrink-0 items-center justify-center rounded bg-black/60 p-2"
+								>
+									{#if ball.img}
+										<img src={ball.img} alt={ball.name} class="h-full w-full object-contain" />
+									{:else}
+										<span class="text-[20px] text-indigo-500/20">?</span>
+									{/if}
+								</div>
+								<div class="flex flex-col">
+									<span class="text-lg font-bold text-indigo-50 group-hover:text-white">
+										{ball.name}
+									</span>
+									<span class="text-[10px] font-black tracking-widest text-indigo-500/60 uppercase">
+										{ball.parents.find((r) => r.length >= 3)?.length || 0} COMPONENTS
+									</span>
+								</div>
+							</button>
+						{/each}
+
+						{#if specialEvolutions.length === 0}
+							<div class="border border-dashed border-indigo-900/20 py-10 text-center">
+								<span class="text-[10px] tracking-widest text-gray-600 uppercase">No Data</span>
+							</div>
+						{/if}
+					</div>
 				</div>
 
-				<div class="flex flex-col gap-3">
-					{#each specialEvolutions as ball (ball.name)}
-						<button
-							onclick={(e) => {
-								e.stopPropagation();
-								selectedBall = ball;
-								showTooltip = true;
-							}}
-							class="group flex items-center gap-5 rounded-sm border border-indigo-900/20 bg-[#16161d]/80 p-4 text-left transition-all hover:border-indigo-500/60 hover:bg-[#1c1c24]"
-						>
-							<div
-								class="flex h-20 w-20 shrink-0 items-center justify-center rounded bg-black/60 p-2"
-							>
-								{#if ball.img}
-									<img src={ball.img} alt={ball.name} class="h-full w-full object-contain" />
-								{:else}
-									<span class="text-[20px] text-indigo-500/20">?</span>
-								{/if}
-							</div>
-							<div class="flex flex-col">
-								<span class="text-lg font-bold text-indigo-50 group-hover:text-white">
-									{ball.name}
-								</span>
-								<span class="text-[10px] font-black tracking-widest text-indigo-500/60 uppercase">
-									{ball.parents.find((r) => r.length >= 3)?.length || 0} COMPONENTS
-								</span>
-							</div>
-						</button>
-					{/each}
+				<div class="border border-indigo-900/40 bg-[#0b0b0e] p-6 shadow-2xl">
+					<div class="mb-6">
+						<h2 class="mb-1 text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">
+							Not on Grid
+						</h2>
+					</div>
 
-					{#if specialEvolutions.length === 0}
-						<div class="border border-dashed border-indigo-900/20 py-10 text-center">
-							<span class="text-[10px] tracking-widest text-gray-600 uppercase">No Data</span>
-						</div>
-					{/if}
+					<div class="flex flex-col gap-3">
+						{#each childlessOffGridBalls as ball (ball.name)}
+							<button
+								onclick={(e) => {
+									e.stopPropagation();
+									selectedBall = ball;
+									showTooltip = true;
+								}}
+								class="group flex items-center gap-5 rounded-sm border border-indigo-900/20 bg-[#16161d]/80 p-4 text-left transition-all hover:border-indigo-500/60 hover:bg-[#1c1c24]"
+							>
+								<div
+									class="flex h-20 w-20 shrink-0 items-center justify-center rounded bg-black/60 p-2"
+								>
+									{#if ball.img}
+										<img src={ball.img} alt={ball.name} class="h-full w-full object-contain" />
+									{:else}
+										<span class="text-[20px] text-indigo-500/20">?</span>
+									{/if}
+								</div>
+								<div class="flex flex-col">
+									<span class="text-lg font-bold text-indigo-50 group-hover:text-white">
+										{ball.name}
+									</span>
+								</div>
+							</button>
+						{/each}
+
+						{#if childlessOffGridBalls.length === 0}
+							<div class="border border-dashed border-indigo-900/20 py-10 text-center">
+								<span class="text-[10px] tracking-widest text-gray-600 uppercase">No Data</span>
+							</div>
+						{/if}
+					</div>
 				</div>
 			</div>
 		</div>
